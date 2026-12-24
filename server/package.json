@@ -23,7 +23,7 @@
     "@types/bcrypt": "^6.0.0",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^26.6.12",
+    "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
