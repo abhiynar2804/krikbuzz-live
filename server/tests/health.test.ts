@@ -3,8 +3,9 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import { createApp } from "../src/app.js";
+import { memoryUsers } from "./memoryUsers.js";
 
-const server = createApp().listen(0);
+const server = createApp({ users: memoryUsers().repo, jwtSecret: "x".repeat(32) }).listen(0);
 let base = "";
 
 before(async () => {
