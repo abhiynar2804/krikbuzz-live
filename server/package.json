@@ -2,7 +2,9 @@
   "name": "krikbuzz-server",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.9" },
+  "engines": {
+    "node": ">=22.9"
+  },
   "scripts": {
     "dev": "node --watch --env-file-if-exists=.env --import tsx src/index.ts",
     "build": "tsc",
@@ -12,12 +14,16 @@
     "check": "node --env-file-if-exists=.env --import tsx scripts/check.ts"
   },
   "dependencies": {
+    "bcrypt": "^6.0.0",
     "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
     "@types/express": "^5.0.6",
-    "@types/node": "^26.6.12",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
