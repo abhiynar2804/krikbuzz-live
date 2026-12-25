@@ -1,3 +1,4 @@
+import { showMessages, setupChat } from "./chat.js";
 import { watch, type Match } from "./live.js";
 
 const byId = (id: string) => document.getElementById(id)!;
@@ -32,7 +33,7 @@ watch((m, ball) => {
 }, message => {
   byId("status").textContent = message;
   byId("status").toggleAttribute("data-live", message === "Live");
-}, leaders => {
+}, showMessages, leaders => {
   const list = byId("leaders");
   list.replaceChildren();
   byId("empty").textContent = leaders === null ? "Standings unavailable" :
@@ -53,7 +54,7 @@ watch((m, ball) => {
 });
 
 const dialog = document.querySelector("dialog")!;
-const form = document.querySelector("form")!;
+const form = document.querySelector<HTMLFormElement>("dialog form")!;
 const nameInput = form.querySelector<HTMLInputElement>("[name=name]")!;
 const password = form.querySelector<HTMLInputElement>("[name=password]")!;
 const submit = byId("submit") as HTMLButtonElement;
@@ -76,6 +77,8 @@ function mode(create: boolean) {
 account.onclick = () => {
   if (session) {
     session = undefined;
+    (byId("chat") as HTMLFormElement).reset();
+    byId("chatNotice").textContent = "";
     resetChoices();
     byId("fan").textContent = "";
     account.textContent = "Log in";
@@ -149,10 +152,10 @@ for (const button of choices) {
     for (const choice of choices) choice.disabled = true;
     notice.textContent = "Submitting…";
     try {
-      const response = await fetch("/api/predictions", {
+      const response = await fetch(`/api/matches/${pick.matchId}/predictions`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + fan.token },
-        body: JSON.stringify({ ...pick, bucket: button.textContent }),
+        body: JSON.stringify({ innings: pick.innings, over: pick.over, bucket: button.textContent }),
         signal: AbortSignal.timeout(10000),
       });
       const data = await response.json();
@@ -171,3 +174,5 @@ for (const button of choices) {
     }
   };
 }
+
+setupChat(() => session?.token, () => account.click());

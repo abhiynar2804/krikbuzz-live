@@ -6,13 +6,14 @@ import { requireAuth } from "./middleware.js";
 
 export function predictionRouter(repo: PredictionRepo, users: UserRepo, jwtSecret: string) {
   const router = Router();
-  router.post("/predictions", requireAuth(jwtSecret), async (req, res) => {
+  router.post("/:id/predictions", requireAuth(jwtSecret), async (req, res) => {
     const userId = res.locals.userId;
     if (await users.findRole(userId) !== "fan") {
       res.status(403).json({ error: "Only fans can predict" });
       return;
     }
-    const { matchId = DEMO_MATCH_ID, innings, over, bucket } = req.body ?? {};
+    const matchId = req.params.id;
+    const { innings, over, bucket } = req.body ?? {};
     if (matchId !== DEMO_MATCH_ID) {
       res.status(404).json({ error: "Match not found" });
       return;
@@ -31,8 +32,8 @@ export function predictionRouter(repo: PredictionRepo, users: UserRepo, jwtSecre
     res.status(201).json({ prediction });
   });
 
-  router.get("/leaderboard", async (req, res) => {
-    const matchId = req.query.matchId ?? DEMO_MATCH_ID;
+  router.get("/:id/leaderboard", async (req, res) => {
+    const matchId = req.params.id;
     if (matchId !== DEMO_MATCH_ID) {
       res.status(404).json({ error: "Match not found" });
       return;

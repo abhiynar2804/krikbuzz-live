@@ -54,3 +54,12 @@ input { margin-bottom: 16px }
 #leaders span { overflow-wrap: anywhere }
 #leaders strong { font-size: 15px; letter-spacing: normal; color: #006449 }
 #leaders li:first-child small { color: #006449; font-weight: bold }
+
+.timeline { min-width: 0; display: grid; gap: 16px }
+#messages { max-height: 220px; overflow-y: auto; overflow-wrap: anywhere }
+#messages p { padding: 6px 0; margin: 0; font-size: 15px }
+#messages b { color: #006449; margin-right: 8px }
+#chat { display: flex; gap: 8px; margin-top: 12px }
+#chat input, #send { min-width: 0; margin: 0 }
+#send { background: #006449; color: white; width: auto }
+#chatNotice { color: #ae1d30; margin-top: 6px }

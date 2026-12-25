@@ -3,6 +3,8 @@ import { loadConfig } from "./config.js";
 import { createPool } from "./db/pool.js";
 import { migrate } from "./db/schema.js";
 import { seedAdmin } from "./db/seed.js";
+import { pgChatRepo } from "./services/chat.js";
+import { createModerator } from "./services/moderation.js";
 import { pgBallRepo } from "./services/balls.js";
 import { pgPredictionRepo } from "./services/predictions.js";
 import { pgUserRepo } from "./services/users.js";
@@ -21,7 +23,13 @@ const balls = pgBallRepo(pool, (id, leaders) => hub.publishLeaderboard(id, leade
 const hub = createHub(balls);
 const simulator = createSimulator(balls, undefined, hub.publishBall);
 
-const server = createApp({ predictions, users: pgUserRepo(pool), balls, simulator, jwtSecret: config.jwtSecret }).listen(config.port, (error) => {
+const chat = {
+  repo: pgChatRepo(pool),
+  isAbusive: createModerator(config.llmApiKey),
+  publish: hub.publishChat,
+};
+
+const server = createApp({ chat, predictions, users: pgUserRepo(pool), balls, simulator, jwtSecret: config.jwtSecret }).listen(config.port, (error) => {
   if (error) throw error;
   console.log(`Server listening on http://localhost:${config.port}`);
   simulator.start();
