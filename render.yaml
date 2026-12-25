@@ -14,7 +14,7 @@ services:
     region: singapore
     branch: main
     rootDir: server
-    # --include=dev: the TypeScript compiler is needed to build
+    # Build server and browser TypeScript, then copy the client assets.
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
