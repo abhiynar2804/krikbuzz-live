@@ -152,10 +152,10 @@ for (const button of choices) {
     for (const choice of choices) choice.disabled = true;
     notice.textContent = "Submitting…";
     try {
-      const response = await fetch("/api/predictions", {
+      const response = await fetch(`/api/matches/${pick.matchId}/predictions`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + fan.token },
-        body: JSON.stringify({ ...pick, bucket: button.textContent }),
+        body: JSON.stringify({ innings: pick.innings, over: pick.over, bucket: button.textContent }),
         signal: AbortSignal.timeout(10000),
       });
       const data = await response.json();

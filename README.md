@@ -24,14 +24,15 @@ The schema is applied and the admin is seeded from `ADMIN_EMAIL` / `ADMIN_PASSWO
 | `GET /api/matches` | none | `{ "matches": [...] }` with the live score and `lastSeq` |
 | `GET /api/matches/:id/balls?since=<seq>` | none | `{ "balls": [...] }`, every ball after `seq` |
 | `POST /api/matches/:id/simulate` | admin | bowls one extra ball; 403 for fans |
-| `POST /predictions` | fan | `{"matchId":"demo","innings":1,"over":2,"bucket":"6-10"}` |
-| `GET /leaderboard?matchId=demo` | none | `{ "leaderboard": [{ "userId": 1, "name": "Sam", "points": 10 }] }` |
+| `POST /api/matches/:id/predictions` | fan | `{"innings":1,"over":2,"bucket":"6-10"}` |
+| `GET /api/matches/:id/leaderboard` | none | `{ "leaderboard": [{ "userId": 1, "name": "Sam", "points": 10 }] }` |
 
-Both prediction routes also accept the `/api` prefix. Send the fan token as `Authorization: Bearer <token>`.
+Use `demo` for `:id`. Only the next over is open, including over 1 of the next innings once over 20 starts or the tenth wicket falls.
+Send the fan token as `Authorization: Bearer <token>`.
 Innings and overs are one-based. Pick `0-5`, `6-10` or `11+` before the first delivery, including
 a wide or no-ball. A successful pick returns 201. Duplicate or closed picks return 409.
 On the sixth legal delivery, runs including extras earn 10 points for the exact bucket,
-3 for either adjacent bucket or 0 otherwise. Incomplete overs earn no points.
+3 for either adjacent bucket or 0 otherwise. A tenth wicket settles a partial over immediately.
 Totals span innings within a match. The socket sends `{"type":"leaderboard","matchId":"demo","leaderboard":[...]}`
 when awards are committed. Fetch current standings after connecting or reconnecting.
 Only ball messages advance the replay cursor.
@@ -41,18 +42,18 @@ balls, so a restart resumes where it stopped.
 
 ## Match chat
 
-- `POST /api/chat` accepts `{"matchId":"demo","text":"Great catch!"}` with a bearer token.
+- `POST /api/matches/:id/chat` accepts `{"text":"Great catch!"}` with a bearer token.
   The server trims text, checks 1–500 characters and returns 201 with `{ "message": ... }`.
-- `GET /api/chat?matchId=demo` returns the latest 50 accepted messages, oldest first, in `messages`.
-  Both routes also accept `/chat`. After connecting or reconnecting, merge history with socket
+- `GET /api/matches/:id/chat` returns the latest 50 accepted messages, oldest first, in `messages`.
+  After connecting or reconnecting, merge history with socket
   events by message ID. Chat events contain `type: "chat"`, `id`, `matchId`, `name`, `text` and
   `createdAt`. They do not advance the ball cursor.
 - Each authenticated user gets five valid submission attempts per rolling ten seconds, including
   moderated rejections. The sixth returns 429 with `Retry-After` in seconds. The limiter is in
   memory on the single Render process. Restarts reset it and replicas would need shared state.
-- Set `LLM_API_KEY` to an OpenAI API key in the server environment (Render → Environment for
+- Set `LLM_API_KEY` to a Gemini API key in the server environment (Render → Environment for
   production). Keep the key out of the browser and Git. Only the message text is submitted for
-  classification with `gpt-4.1-mini`. A missing key, timeout (4 seconds), failed request or invalid
+  classification with `gemini-3.1-flash-lite`. A missing key, timeout (4 seconds), failed request or invalid
   verdict activates a limited local blocklist. Blocked messages return 422 and are never stored
   or broadcast. The blocklist cannot detect all contextual abuse.
 

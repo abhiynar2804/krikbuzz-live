@@ -13,8 +13,8 @@ export function chatRouter(chat: ChatDeps, jwtSecret: string) {
   const router = Router();
   const reserve = chatLimiter();
 
-  router.get("/chat", async (req, res) => {
-    const matchId = req.query.matchId ?? DEMO_MATCH_ID;
+  router.get("/:id/chat", async (req, res) => {
+    const matchId = req.params.id;
     if (matchId !== DEMO_MATCH_ID) {
       res.status(404).json({ error: "Match not found" });
       return;
@@ -22,8 +22,9 @@ export function chatRouter(chat: ChatDeps, jwtSecret: string) {
     res.json({ messages: await chat.repo.recent(matchId) });
   });
 
-  router.post("/chat", requireAuth(jwtSecret), async (req, res) => {
-    const { matchId = DEMO_MATCH_ID, text } = req.body ?? {};
+  router.post("/:id/chat", requireAuth(jwtSecret), async (req, res) => {
+    const matchId = req.params.id;
+    const { text } = req.body ?? {};
     if (matchId !== DEMO_MATCH_ID) {
       res.status(404).json({ error: "Match not found" });
       return;

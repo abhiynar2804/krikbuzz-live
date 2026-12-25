@@ -90,7 +90,7 @@ export function watch(
       let receivedBoard = false;
       async function loadChat() {
         try {
-          const response = await fetch("/api/chat?matchId=demo", { cache: "no-store", signal: AbortSignal.timeout(10000) });
+          const response = await fetch(`/api/matches/${state.match.id}/chat`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
           if (!response.ok) throw new Error("Chat unavailable");
           const data = await response.json();
           if (socket === ws) chat(data.messages);
@@ -101,7 +101,7 @@ export function watch(
       ws.onopen = async () => {
         void loadChat();
         try {
-          const response = await fetch("/api/leaderboard", { cache: "no-store", signal: AbortSignal.timeout(10000) });
+          const response = await fetch(`/api/matches/${state.match.id}/leaderboard`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
           if (!response.ok) throw new Error("Leaderboard unavailable");
           const data = await response.json();
           if (socket === ws && !receivedBoard) standings(data.leaderboard);

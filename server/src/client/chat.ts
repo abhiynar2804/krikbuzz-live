@@ -37,10 +37,10 @@ export function setupChat(token: () => string | undefined, login: () => void) {
     send.disabled = true;
     notice.textContent = "";
     try {
-      const response = await fetch("/api/chat", {
+      const response = await fetch("/api/matches/demo/chat", {
         method: "POST",
         headers: { Authorization: "Bearer " + auth, "Content-Type": "application/json" },
-        body: JSON.stringify({ matchId: "demo", text }),
+        body: JSON.stringify({ text }),
         signal: AbortSignal.timeout(10000),
       });
       const data = await response.json();

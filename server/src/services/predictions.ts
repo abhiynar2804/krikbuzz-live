@@ -53,8 +53,11 @@ export function pgPredictionRepo(pool: pg.Pool): PredictionRepo {
            GROUP BY innings`, [matchId]);
         const current = rows[0];
         const latest = current?.innings ?? 1;
-        if (innings < latest || innings > latest + 1 ||
-            (innings === latest && current && (over <= current.started || current.wickets >= 10))) return "closed";
+        // A wide starts the over too, so use its number rather than legal ball count.
+        const rollover = current?.started === 20 || current?.wickets >= 10;
+        const nextInnings = rollover ? latest + 1 : latest;
+        const nextOver = rollover ? 1 : (current?.started ?? 0) + 1;
+        if (innings !== nextInnings || over !== nextOver) return "closed";
         const result = await db.query(
           `INSERT INTO predictions (user_id, match_id, innings, over_number, bucket)
            VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`, [userId, matchId, innings, over, bucket]);
@@ -65,9 +68,14 @@ export function pgPredictionRepo(pool: pg.Pool): PredictionRepo {
 }
 
 // Called inside the delivery transaction. A crash cannot persist the last ball
-// without its awards. Extras count towards runs, only legal balls end the over.
+// without its awards. Extras count towards runs, the tenth wicket also closes a partial over.
 export async function scoreOver(db: pg.PoolClient, b: NewBall) {
-  if (!b.isLegal || b.ball !== 6) return;
+  if (!b.isLegal || b.ball !== 6) {
+    if (!b.isWicket) return;
+    const wickets = await db.query(
+      "SELECT 1 FROM balls WHERE match_id = $1 AND innings = $2 AND is_wicket", [b.matchId, b.innings]);
+    if (wickets.rowCount !== 10) return;
+  }
   const key = [b.matchId, b.innings, b.over];
   const { rows } = await db.query(
     `SELECT sum(runs_bat + extra_runs)::int AS runs FROM balls

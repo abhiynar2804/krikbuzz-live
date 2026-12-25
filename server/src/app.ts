@@ -25,13 +25,11 @@ export function createApp(deps: AppDeps) {
   app.use("/api/matches", matchesRouter(deps));
   if (deps.chat) {
     const router = chatRouter(deps.chat, jwtSecret);
-    app.use("/api", router);
-    app.use(router);
+    app.use("/api/matches", router);
   }
   if (deps.predictions) {
     const router = predictionRouter(deps.predictions, users, jwtSecret);
-    app.use("/api", router);
-    app.use(router);
+    app.use("/api/matches", router);
   }
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Not found" });
