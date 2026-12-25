@@ -12,16 +12,23 @@ export interface Simulator {
   stop(): void;
 }
 
-export function createSimulator(balls: BallRepo, intervalMs = BALL_INTERVAL_MS): Simulator {
+export function createSimulator(
+  balls: BallRepo,
+  intervalMs = BALL_INTERVAL_MS,
+  onBall: (ball: Ball) => void = () => {},
+): Simulator {
   let queue: Promise<unknown> = Promise.resolve();
   let timer: NodeJS.Timeout | undefined;
   let running = false;
 
   // Calls are queued so the timer and the admin route never read the same state
   function bowl(): Promise<Ball> {
-    const result = queue.then(async () =>
-      balls.insert(nextBall(DEMO_MATCH_ID, await balls.currentInnings(DEMO_MATCH_ID))),
-    );
+    const result = queue.then(async () => {
+      const ball = await balls.insert(nextBall(DEMO_MATCH_ID, await balls.currentInnings(DEMO_MATCH_ID)));
+      // Published inside the queue, so listeners get balls in seq order
+      onBall(ball);
+      return ball;
+    });
     queue = result.catch(() => {});
     return result;
   }
