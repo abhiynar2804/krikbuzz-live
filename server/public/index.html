@@ -10,6 +10,7 @@
 <body>
   <header><strong>Krikbuzz<span> Live</span></strong><span id="fan"></span><button id="account">Log in</button></header>
   <main>
+    <div class="panel">
     <section aria-label="Scoreboard">
       <div class="top"><span id="innings">Match centre</span><span id="status" role="status">Connecting</span></div>
       <h1 id="batting">Loading match…</h1>
@@ -17,10 +18,38 @@
       <div class="bottom"><span id="opponent"></span><span id="rate"></span></div>
     </section>
     <article>
+      <h2 id="target">Predict the next over</h2>
+      <small>Runs including extras · 10 pts exact, 3 adjacent</small>
+      <div id="choices">
+        <button disabled>0-5</button>
+        <button disabled>6-10</button>
+        <button disabled>11+</button>
+      </div>
+      <p id="notice" role="status"></p>
+    </article>
+    <article>
+      <h2>Leaderboard</h2>
+      <small id="empty">Loading standings…</small>
+      <ol id="leaders" aria-live="polite"></ol>
+    </article>
+    </div>
+    <div class="timeline">
+    <article>
+      <h2>Match chat</h2>
+      <div id="messages" role="log" aria-label="Match chat" tabindex="0"></div>
+      <small id="chatEmpty">Loading chat…</small>
+      <form id="chat">
+        <input id="draft" aria-label="Chat message" maxlength="500" placeholder="Share a message…" required>
+        <button id="send">Send</button>
+      </form>
+      <small id="chatNotice" role="status"></small>
+    </article>
+    <article>
       <h2>Ball by ball</h2>
       <p id="waiting">Waiting for the first delivery…</p>
       <ol id="feed"></ol>
     </article>
+    </div>
   </main>
   <dialog aria-labelledby="title">
     <button aria-label="Close" id="close">×</button>

@@ -37,6 +37,29 @@ input { margin-bottom: 16px }
 #error { color: #ae1d30 }
 @media (min-width: 800px) {
   main { grid-template-columns: 4fr 5fr; gap: 26px }
-  section { position: sticky; top: 20px; padding: 30px }
+  section { padding: 30px }
+  .panel { position: sticky; top: 12px }
   header { padding-block: 28px }
 }
+
+.panel { display: grid; gap: 16px; min-width: 0 }
+.panel h2 { margin-bottom: 6px }
+#choices { display: flex; gap: 8px; margin-top: 14px }
+#choices button { flex: 1; color: #00533e; font-weight: bold }
+#choices .selected { background: #006449; color: white; opacity: 1 }
+#notice { margin: 10px 0 0; font-size: 14px }
+#notice:empty { display: none }
+#leaders { max-height: 228px; overflow: auto }
+#leaders li { grid-template-columns: 30px minmax(0, 1fr) auto; padding: 10px 0 }
+#leaders span { overflow-wrap: anywhere }
+#leaders strong { font-size: 15px; letter-spacing: normal; color: #006449 }
+#leaders li:first-child small { color: #006449; font-weight: bold }
+
+.timeline { min-width: 0; display: grid; gap: 16px }
+#messages { max-height: 220px; overflow-y: auto; overflow-wrap: anywhere }
+#messages p { padding: 6px 0; margin: 0; font-size: 15px }
+#messages b { color: #006449; margin-right: 8px }
+#chat { display: flex; gap: 8px; margin-top: 12px }
+#chat input, #send { min-width: 0; margin: 0 }
+#send { background: #006449; color: white; width: auto }
+#chatNotice { color: #ae1d30; margin-top: 6px }

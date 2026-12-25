@@ -1,4 +1,7 @@
 import { fileURLToPath } from "node:url";
+import { predictionRouter } from "./routes/predictions.js";
+import type { PredictionRepo } from "./services/predictions.js";
+import { chatRouter, type ChatDeps } from "./routes/chat.js";
 import express, { type ErrorRequestHandler } from "express";
 import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
@@ -11,7 +14,7 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   res.status(status).json({ error: status === 500 ? "Internal server error" : "Invalid request" });
 };
 
-export type AppDeps = MatchDeps;
+export type AppDeps = MatchDeps & { predictions?: PredictionRepo; chat?: ChatDeps };
 
 export function createApp(deps: AppDeps) {
   const { users, jwtSecret } = deps;
@@ -20,6 +23,14 @@ export function createApp(deps: AppDeps) {
   app.use("/api/health", healthRouter);
   app.use("/api/auth", authRouter(users, jwtSecret));
   app.use("/api/matches", matchesRouter(deps));
+  if (deps.chat) {
+    const router = chatRouter(deps.chat, jwtSecret);
+    app.use("/api/matches", router);
+  }
+  if (deps.predictions) {
+    const router = predictionRouter(deps.predictions, users, jwtSecret);
+    app.use("/api/matches", router);
+  }
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Not found" });
   });

@@ -1,3 +1,5 @@
+import type { ChatMessage } from "../services/chat.js";
+import type { Leader } from "../services/predictions.js";
 import type { Ball } from "../services/balls.js";
 import type { Scoreboard } from "../services/scoreboard.js";
 
@@ -40,7 +42,12 @@ export class LiveMatch {
   }
 }
 
-export function watch(render: (match: Match, ball?: Ball) => void, status: (message: string) => void) {
+export function watch(
+  render: (match: Match, ball?: Ball) => void,
+  status: (message: string) => void,
+  chat: (messages: ChatMessage[] | null) => void,
+  standings: (leaders: Leader[] | null) => void,
+) {
   let live: LiveMatch | undefined;
   let socket: WebSocket | undefined;
   let timer: number;
@@ -79,11 +86,43 @@ export function watch(render: (match: Match, ball?: Ball) => void, status: (mess
         timer = window.setTimeout(retry, 15000);
       }
       watchdog();
+      // Subscribe before fetching so an award during the request wins over a stale snapshot.
+      let receivedBoard = false;
+      async function loadChat() {
+        try {
+          const response = await fetch(`/api/matches/${state.match.id}/chat`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
+          if (!response.ok) throw new Error("Chat unavailable");
+          const data = await response.json();
+          if (socket === ws) chat(data.messages);
+        } catch {
+          if (socket === ws) chat(null);
+        }
+      }
+      ws.onopen = async () => {
+        void loadChat();
+        try {
+          const response = await fetch(`/api/matches/${state.match.id}/leaderboard`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
+          if (!response.ok) throw new Error("Leaderboard unavailable");
+          const data = await response.json();
+          if (socket === ws && !receivedBoard) standings(data.leaderboard);
+        } catch {
+          if (socket === ws && !receivedBoard) standings(null);
+        }
+      };
       ws.onclose = () => { if (socket === ws) retry(); };
       ws.onmessage = event => {
         if (socket !== ws) return;
         let ball;
         try { ball = JSON.parse(event.data); } catch { return retry(); }
+        if (ball?.type === "chat" && ball.matchId === state.match.id) {
+          chat([ball]);
+          return;
+        }
+        if (ball?.type === "leaderboard" && ball.matchId === state.match.id) {
+          receivedBoard = true;
+          standings(ball.leaderboard);
+          return;
+        }
         if (ball?.type !== "ball" || !state.accept(ball)) return;
         watchdog();
         delay = 1000;

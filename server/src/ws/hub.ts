@@ -1,3 +1,5 @@
+import type { ChatMessage } from "../services/chat.js";
+import type { Leader } from "../services/predictions.js";
 import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
@@ -21,6 +23,8 @@ interface Client {
 
 export interface Hub {
   attach(server: Server): void;
+  publishChat(message: ChatMessage): void;
+  publishLeaderboard(matchId: string, leaderboard: Leader[]): void;
   publishBall(ball: Ball): void;
   close(): void;
 }
@@ -46,6 +50,16 @@ export function createHub(balls: BallRepo): Hub {
   const clients = new Set<Client>();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
   let heartbeat: NodeJS.Timeout | undefined;
+
+  // Chat and standings share the transport, never the ball replay cursor.
+  function broadcast(matchId: string, event: object) {
+    const data = JSON.stringify(event);
+    for (const { socket, matchId: id } of clients) {
+      if (id !== matchId || socket.readyState !== WebSocket.OPEN) continue;
+      if (socket.bufferedAmount > MAX_BUFFERED_BYTES) socket.terminate();
+      else socket.send(data);
+    }
+  }
 
   async function connect(socket: WebSocket, matchId: string, since: number | null) {
     const client: Client = { socket, matchId, lastSeq: since ?? 0, pending: [], alive: true };
@@ -101,6 +115,12 @@ export function createHub(balls: BallRepo): Hub {
         }
       }, HEARTBEAT_MS);
       heartbeat.unref();
+    },
+    publishChat(message) {
+      broadcast(message.matchId, { type: "chat", ...message });
+    },
+    publishLeaderboard(matchId, leaderboard) {
+      broadcast(matchId, { type: "leaderboard", matchId, leaderboard });
     },
     publishBall(ball) {
       // Serialised once, however many fans are connected
