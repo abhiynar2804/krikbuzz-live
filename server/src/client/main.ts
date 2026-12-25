@@ -1,9 +1,10 @@
-import { watch } from "./live.js";
+import { watch, type Match } from "./live.js";
 
 const byId = (id: string) => document.getElementById(id)!;
 const feed = byId("feed");
 
 watch((m, ball) => {
+  setTarget(m, ball?.seq === m.lastSeq ? ball.over : undefined);
   byId("innings").textContent = "Innings " + m.innings;
   byId("batting").textContent = m.battingTeam;
   byId("opponent").textContent = "vs " + m.bowlingTeam;
@@ -31,6 +32,24 @@ watch((m, ball) => {
 }, message => {
   byId("status").textContent = message;
   byId("status").toggleAttribute("data-live", message === "Live");
+}, leaders => {
+  const list = byId("leaders");
+  list.replaceChildren();
+  byId("empty").textContent = leaders === null ? "Standings unavailable" :
+    leaders.length ? "" : "Scores appear after the first predicted over finishes.";
+  let rank = 0;
+  leaders?.forEach(({ name, points }, index) => {
+    if (leaders[index - 1]?.points !== points) rank = index + 1;
+    const row = document.createElement("li");
+    const place = document.createElement("small");
+    const fan = document.createElement("span");
+    const total = document.createElement("strong");
+    place.textContent = "#" + rank;
+    fan.textContent = name;
+    total.textContent = points + " pts";
+    row.append(place, fan, total);
+    list.append(row);
+  });
 });
 
 const dialog = document.querySelector("dialog")!;
@@ -41,7 +60,7 @@ const submit = byId("submit") as HTMLButtonElement;
 const toggle = byId("switch") as HTMLButtonElement;
 const account = byId("account");
 let signup = false;
-let session: { token: string; user: { name: string } } | undefined;
+let session: { token: string; user: { name: string; role: string } } | undefined;
 
 function mode(create: boolean) {
   signup = create;
@@ -57,6 +76,7 @@ function mode(create: boolean) {
 account.onclick = () => {
   if (session) {
     session = undefined;
+    resetChoices();
     byId("fan").textContent = "";
     account.textContent = "Log in";
   } else {
@@ -84,6 +104,7 @@ form.onsubmit = async event => {
       return;
     }
     session = data;
+    resetChoices();
     byId("fan").textContent = data.user.name;
     account.textContent = "Log out";
     dialog.close();
@@ -93,3 +114,60 @@ form.onsubmit = async event => {
     submit.disabled = toggle.disabled = false;
   }
 };
+
+const choices = document.querySelectorAll<HTMLButtonElement>("#choices button");
+const notice = byId("notice");
+let target: { matchId: string; innings: number; over: number } | undefined;
+
+function resetChoices() {
+  notice.textContent = !session ? "Log in to submit a prediction." :
+    session.user.role !== "fan" ? "Only fans can predict." : "";
+  for (const button of choices) {
+    button.disabled = !target || session?.user.role === "admin";
+    button.classList.remove("selected");
+  }
+}
+
+function setTarget(match: Match, started?: number) {
+  // The latest delivery identifies the started over even after a first-ball wide.
+  if (match.lastSeq && !started) return;
+  const nextInnings = started === 20 || match.score.wickets >= 10;
+  const innings = match.innings + Number(nextInnings);
+  const over = nextInnings ? 1 : (started ?? 0) + 1;
+  if (target?.innings === innings && target.over === over) return;
+  target = { matchId: match.id, innings, over };
+  byId("target").textContent = "Predict over " + over + " · Innings " + innings;
+  resetChoices();
+}
+
+for (const button of choices) {
+  button.onclick = async () => {
+    if (!session) return account.click();
+    if (!target) return;
+    const pick = target;
+    const fan = session;
+    for (const choice of choices) choice.disabled = true;
+    notice.textContent = "Submitting…";
+    try {
+      const response = await fetch("/api/predictions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + fan.token },
+        body: JSON.stringify({ ...pick, bucket: button.textContent }),
+        signal: AbortSignal.timeout(10000),
+      });
+      const data = await response.json();
+      if (target !== pick || fan !== session) return;
+      if (response.ok) {
+        button.classList.add("selected");
+        notice.textContent = "Locked in for over " + pick.over + ".";
+      } else {
+        if (response.status !== 409) resetChoices();
+        notice.textContent = data.error;
+      }
+    } catch {
+      if (target !== pick || fan !== session) return;
+      resetChoices();
+      notice.textContent = "Could not confirm your pick. Try again.";
+    }
+  };
+}

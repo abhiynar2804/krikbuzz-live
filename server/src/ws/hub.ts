@@ -1,3 +1,4 @@
+import type { Leader } from "../services/predictions.js";
 import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
@@ -21,6 +22,7 @@ interface Client {
 
 export interface Hub {
   attach(server: Server): void;
+  publishLeaderboard(matchId: string, leaderboard: Leader[]): void;
   publishBall(ball: Ball): void;
   close(): void;
 }
@@ -101,6 +103,14 @@ export function createHub(balls: BallRepo): Hub {
         }
       }, HEARTBEAT_MS);
       heartbeat.unref();
+    },
+    publishLeaderboard(matchId, leaderboard) {
+      const data = JSON.stringify({ type: "leaderboard", matchId, leaderboard });
+      for (const { socket, matchId: id } of clients) {
+        if (id !== matchId || socket.readyState !== WebSocket.OPEN) continue;
+        if (socket.bufferedAmount > MAX_BUFFERED_BYTES) socket.terminate();
+        else socket.send(data);
+      }
     },
     publishBall(ball) {
       // Serialised once, however many fans are connected
