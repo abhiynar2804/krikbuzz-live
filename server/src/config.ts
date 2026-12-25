@@ -15,6 +15,7 @@ export function loadConfig() {
 
   return {
     port,
+    llmApiKey: process.env.LLM_API_KEY?.trim(),
     jwtSecret,
     databaseUrl: required("DATABASE_URL"),
     adminEmail: required("ADMIN_EMAIL"),

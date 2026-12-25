@@ -39,6 +39,23 @@ Only ball messages advance the replay cursor.
 The server bowls a ball on match `demo` every 2.5 seconds. The next ball is derived from the stored
 balls, so a restart resumes where it stopped.
 
+## Match chat
+
+- `POST /api/chat` accepts `{"matchId":"demo","text":"Great catch!"}` with a bearer token.
+  The server trims text, checks 1–500 characters and returns 201 with `{ "message": ... }`.
+- `GET /api/chat?matchId=demo` returns the latest 50 accepted messages, oldest first, in `messages`.
+  Both routes also accept `/chat`. After connecting or reconnecting, merge history with socket
+  events by message ID. Chat events contain `type: "chat"`, `id`, `matchId`, `name`, `text` and
+  `createdAt`. They do not advance the ball cursor.
+- Each authenticated user gets five valid submission attempts per rolling ten seconds, including
+  moderated rejections. The sixth returns 429 with `Retry-After` in seconds. The limiter is in
+  memory on the single Render process. Restarts reset it and replicas would need shared state.
+- Set `LLM_API_KEY` to an OpenAI API key in the server environment (Render → Environment for
+  production). Keep the key out of the browser and Git. Only the message text is submitted for
+  classification with `gpt-4.1-mini`. A missing key, timeout (4 seconds), failed request or invalid
+  verdict activates a limited local blocklist. Blocked messages return 422 and are never stored
+  or broadcast. The blocklist cannot detect all contextual abuse.
+
 ## Realtime
 
 `/ws?matchId=demo&since=<seq>` sends each ball as `{"type":"ball","seq":N,...}`. Leave out `since` to

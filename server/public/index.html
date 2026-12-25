@@ -33,11 +33,23 @@
       <ol id="leaders" aria-live="polite"></ol>
     </article>
     </div>
+    <div class="timeline">
+    <article>
+      <h2>Match chat</h2>
+      <div id="messages" role="log" aria-label="Match chat" tabindex="0"></div>
+      <small id="chatEmpty">Loading chat…</small>
+      <form id="chat">
+        <input id="draft" aria-label="Chat message" maxlength="500" placeholder="Share a message…" required>
+        <button id="send">Send</button>
+      </form>
+      <small id="chatNotice" role="status"></small>
+    </article>
     <article>
       <h2>Ball by ball</h2>
       <p id="waiting">Waiting for the first delivery…</p>
       <ol id="feed"></ol>
     </article>
+    </div>
   </main>
   <dialog aria-labelledby="title">
     <button aria-label="Close" id="close">×</button>
