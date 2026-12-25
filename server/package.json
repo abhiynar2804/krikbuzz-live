@@ -7,13 +7,14 @@
   },
   "scripts": {
     "dev": "node --watch --env-file-if-exists=.env --import tsx src/index.ts",
-    "build": "tsc",
+    "build": "tsc && npm run build:client",
     "start": "node --env-file-if-exists=.env dist/index.js",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "smoke": "node --import tsx scripts/smoke.ts",
     "load": "node --import tsx scripts/load.ts",
-    "check": "node --env-file-if-exists=.env --import tsx scripts/check.ts"
+    "check": "node --env-file-if-exists=.env --import tsx scripts/check.ts",
+    "build:client": "node -e \"require('node:fs').cpSync('public','dist/client',{recursive:true})\""
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

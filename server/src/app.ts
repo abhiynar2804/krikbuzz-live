@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import express, { type ErrorRequestHandler } from "express";
 import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
@@ -22,6 +23,7 @@ export function createApp(deps: AppDeps) {
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Not found" });
   });
+  app.use(express.static(fileURLToPath(new URL("../dist/client/", import.meta.url))));
   app.use(errorHandler);
   return app;
 }
