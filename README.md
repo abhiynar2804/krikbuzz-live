@@ -27,6 +27,17 @@ The schema is applied and the admin is seeded from `ADMIN_EMAIL` / `ADMIN_PASSWO
 The server bowls a ball on match `demo` every 2.5 seconds. The next ball is derived from the stored
 balls, so a restart resumes where it stopped.
 
+## Deploy (Render)
+
+1. In the Render dashboard choose **New → Blueprint** and select this repository. `render.yaml` creates
+   the web service and database in Singapore and deploys `main` once CI passes.
+2. Enter `ADMIN_EMAIL` and `ADMIN_PASSWORD` when asked. `JWT_SECRET` is generated.
+3. Point an uptime monitor at `/api/health` every 5 minutes, because a free service sleeps after
+   15 idle minutes.
+4. Verify: `cd server && npm run smoke -- https://<your-service>.onrender.com`
+
+The free database expires 30 days after it is created.
+
 ## Test
 
 `npm test`. To include the database tests, add `TEST_DATABASE_URL` (a throwaway Postgres database) to `.env` and run:
