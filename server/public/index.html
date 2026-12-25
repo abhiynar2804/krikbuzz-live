@@ -10,12 +10,29 @@
 <body>
   <header><strong>Krikbuzz<span> Live</span></strong><span id="fan"></span><button id="account">Log in</button></header>
   <main>
+    <div class="panel">
     <section aria-label="Scoreboard">
       <div class="top"><span id="innings">Match centre</span><span id="status" role="status">Connecting</span></div>
       <h1 id="batting">Loading match…</h1>
       <div class="score"><b id="total">–</b><span id="overs"></span></div>
       <div class="bottom"><span id="opponent"></span><span id="rate"></span></div>
     </section>
+    <article>
+      <h2 id="target">Predict the next over</h2>
+      <small>Runs including extras · 10 pts exact, 3 adjacent</small>
+      <div id="choices">
+        <button disabled>0-5</button>
+        <button disabled>6-10</button>
+        <button disabled>11+</button>
+      </div>
+      <p id="notice" role="status"></p>
+    </article>
+    <article>
+      <h2>Leaderboard</h2>
+      <small id="empty">Loading standings…</small>
+      <ol id="leaders" aria-live="polite"></ol>
+    </article>
+    </div>
     <article>
       <h2>Ball by ball</h2>
       <p id="waiting">Waiting for the first delivery…</p>

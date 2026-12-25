@@ -1,3 +1,4 @@
+import { scoreOver, withMatchLock, type Leader } from "./predictions.js";
 import type pg from "pg";
 
 export type ExtraType = "wide" | "noball" | "bye" | "legbye";
@@ -43,18 +44,22 @@ const columns = `seq, match_id AS "matchId", innings, over_number AS "over", bal
 type Row = Omit<Ball, "createdAt"> & { createdAt: Date };
 const toBall = (row: Row): Ball => ({ ...row, createdAt: row.createdAt.toISOString() });
 
-export function pgBallRepo(pool: pg.Pool): BallRepo {
+export function pgBallRepo(pool: pg.Pool, publish?: (matchId: string, leaders: Leader[]) => void): BallRepo {
   return {
     async insert(b) {
-      const result = await pool.query<Row>(
-        `INSERT INTO balls (match_id, innings, over_number, ball_in_over, striker, non_striker, bowler,
-           runs_bat, extra_runs, extra_type, is_legal, is_wicket, dismissal, dismissed)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-         RETURNING ${columns}`,
-        [b.matchId, b.innings, b.over, b.ball, b.striker, b.nonStriker, b.bowler,
-          b.runsBat, b.extraRuns, b.extraType, b.isLegal, b.isWicket, b.dismissal, b.dismissed],
-      );
-      return toBall(result.rows[0]!);
+      const { ball, leaders } = await withMatchLock(pool, b.matchId, async db => {
+        const result = await db.query<Row>(
+          `INSERT INTO balls (match_id, innings, over_number, ball_in_over, striker, non_striker, bowler,
+             runs_bat, extra_runs, extra_type, is_legal, is_wicket, dismissal, dismissed)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+           RETURNING ${columns}`,
+          [b.matchId, b.innings, b.over, b.ball, b.striker, b.nonStriker, b.bowler,
+            b.runsBat, b.extraRuns, b.extraType, b.isLegal, b.isWicket, b.dismissal, b.dismissed],
+        );
+        return { ball: toBall(result.rows[0]!), leaders: await scoreOver(db, b) };
+      });
+      if (leaders) publish?.(b.matchId, leaders);
+      return ball;
     },
     async since(matchId, seq) {
       const result = await pool.query<Row>(

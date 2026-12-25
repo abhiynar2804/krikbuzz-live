@@ -8,6 +8,7 @@ Real-time cricket match centre. Built in phases; see `CONTRIBUTING.md` for the b
 cd server
 npm ci
 cp .env.example .env   # fill in the values
+npm run build  # compile the browser client and copy its assets
 npm run dev
 ```
 
@@ -23,6 +24,17 @@ The schema is applied and the admin is seeded from `ADMIN_EMAIL` / `ADMIN_PASSWO
 | `GET /api/matches` | none | `{ "matches": [...] }` with the live score and `lastSeq` |
 | `GET /api/matches/:id/balls?since=<seq>` | none | `{ "balls": [...] }`, every ball after `seq` |
 | `POST /api/matches/:id/simulate` | admin | bowls one extra ball; 403 for fans |
+| `POST /predictions` | fan | `{"matchId":"demo","innings":1,"over":2,"bucket":"6-10"}` |
+| `GET /leaderboard?matchId=demo` | none | `{ "leaderboard": [{ "userId": 1, "name": "Sam", "points": 10 }] }` |
+
+Both prediction routes also accept the `/api` prefix. Send the fan token as `Authorization: Bearer <token>`.
+Innings and overs are one-based. Pick `0-5`, `6-10` or `11+` before the first delivery, including
+a wide or no-ball. A successful pick returns 201. Duplicate or closed picks return 409.
+On the sixth legal delivery, runs including extras earn 10 points for the exact bucket,
+3 for either adjacent bucket or 0 otherwise. Incomplete overs earn no points.
+Totals span innings within a match. The socket sends `{"type":"leaderboard","matchId":"demo","leaderboard":[...]}`
+when awards are committed. Fetch current standings after connecting or reconnecting.
+Only ball messages advance the replay cursor.
 
 The server bowls a ball on match `demo` every 2.5 seconds. The next ball is derived from the stored
 balls, so a restart resumes where it stopped.
