@@ -1,6 +1,7 @@
 import { Router, type RequestHandler } from "express";
 import type { BallRepo } from "../services/balls.js";
 import { computeScoreboard } from "../services/scoreboard.js";
+import { parseSeq } from "../services/seq.js";
 import type { UserRepo } from "../services/users.js";
 import { DEMO_MATCH_ID, type Simulator } from "../sim/simulator.js";
 import { sidesFor } from "../sim/teams.js";
@@ -46,9 +47,8 @@ export function matchesRouter({ users, balls, simulator, jwtSecret }: MatchDeps)
   });
 
   router.get("/:id/balls", requireMatch, async (req, res) => {
-    const raw = req.query.since ?? "0";
-    const since = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : NaN;
-    if (!Number.isSafeInteger(since)) {
+    const since = parseSeq(req.query.since ?? "0");
+    if (since === null) {
       res.status(400).json({ error: "since must be a non-negative integer" });
       return;
     }
