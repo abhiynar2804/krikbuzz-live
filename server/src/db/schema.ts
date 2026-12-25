@@ -31,6 +31,10 @@ CREATE TABLE IF NOT EXISTS balls (
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS balls_match_seq ON balls (match_id, seq);
+CREATE INDEX IF NOT EXISTS balls_match_innings ON balls (match_id, innings);
+-- Stops two server instances (e.g. during a redeploy) from bowling the same legal ball
+CREATE UNIQUE INDEX IF NOT EXISTS balls_one_legal
+  ON balls (match_id, innings, over_number, ball_in_over) WHERE is_legal;
 
 CREATE TABLE IF NOT EXISTS predictions (
   id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

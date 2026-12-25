@@ -4,11 +4,14 @@ import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import jwt from "jsonwebtoken";
 import { createApp } from "../src/app.js";
+import { createSimulator } from "../src/sim/simulator.js";
+import { memoryBalls } from "./memoryBalls.js";
 import { memoryUsers } from "./memoryUsers.js";
 
 const secret = "test-secret-".repeat(3);
 const { repo, rows } = memoryUsers();
-const server = createApp({ users: repo, jwtSecret: secret }).listen(0);
+const { repo: balls } = memoryBalls();
+const server = createApp({ users: repo, balls, simulator: createSimulator(balls), jwtSecret: secret }).listen(0);
 let base = "";
 
 before(async () => {
@@ -61,5 +64,5 @@ test("admin route: 401 without a valid token, 403 for a fan, allowed for an admi
   assert.equal((await post(path, {}, jwt.sign({ sub: "1" }, "wrong-secret"))).status, 401);
   assert.equal((await post(path, {}, body.token)).status, 403);
   rows[0].role = "admin";
-  assert.equal((await post(path, {}, body.token)).status, 501);
+  assert.equal((await post(path, {}, body.token)).status, 201);
 });
