@@ -6,6 +6,7 @@ import { seedAdmin } from "./db/seed.js";
 import { pgBallRepo } from "./services/balls.js";
 import { pgUserRepo } from "./services/users.js";
 import { createSimulator } from "./sim/simulator.js";
+import { createHub } from "./ws/hub.js";
 
 const config = loadConfig();
 const pool = createPool(config.databaseUrl);
@@ -15,7 +16,8 @@ await migrate(pool);
 await seedAdmin(pool, config.adminEmail, config.adminPassword);
 
 const balls = pgBallRepo(pool);
-const simulator = createSimulator(balls);
+const hub = createHub(balls);
+const simulator = createSimulator(balls, undefined, hub.publishBall);
 
 const server = createApp({ users: pgUserRepo(pool), balls, simulator, jwtSecret: config.jwtSecret }).listen(config.port, (error) => {
   if (error) throw error;
@@ -23,9 +25,13 @@ const server = createApp({ users: pgUserRepo(pool), balls, simulator, jwtSecret:
   simulator.start();
 });
 
+hub.attach(server);
+
 // Sent on redeploy: stop bowling so the old and new instances do not both write
 process.once("SIGTERM", () => {
   simulator.stop();
+  // Clients reconnect to the new instance and replay from their last seq
+  hub.close();
   server.close(() => void pool.end().then(() => process.exit(0)));
   // Do not wait forever for open connections
   setTimeout(() => process.exit(0), 5_000).unref();
