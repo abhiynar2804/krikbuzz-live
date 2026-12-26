@@ -47,6 +47,7 @@ export function watch(
   status: (message: string) => void,
   chat: (messages: ChatMessage[] | null) => void,
   standings: (leaders: Leader[] | null) => void,
+  commentary: (seq: number, text: string) => void,
 ) {
   let live: LiveMatch | undefined;
   let socket: WebSocket | undefined;
@@ -121,6 +122,10 @@ export function watch(
         if (ball?.type === "leaderboard" && ball.matchId === state.match.id) {
           receivedBoard = true;
           standings(ball.leaderboard);
+          return;
+        }
+        if (ball?.type === "commentary" && ball.matchId === state.match.id) {
+          commentary(ball.seq, ball.commentary);
           return;
         }
         if (ball?.type !== "ball" || !state.accept(ball)) return;

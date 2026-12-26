@@ -1,3 +1,5 @@
+import { createAsker } from "./ai/ask.js";
+import { createCommentator } from "./ai/commentary.js";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createPool } from "./db/pool.js";
@@ -21,7 +23,17 @@ await seedAdmin(pool, config.adminEmail, config.adminPassword);
 const predictions = pgPredictionRepo(pool);
 const balls = pgBallRepo(pool, (id, leaders) => hub.publishLeaderboard(id, leaders));
 const hub = createHub(balls);
-const simulator = createSimulator(balls, undefined, hub.publishBall);
+const comment = createCommentator({
+  balls,
+  publish: hub.publishCommentary,
+  watchers: hub.watchers,
+  apiKey: config.llmApiKey,
+});
+// The ball goes out first; commentary follows without being awaited
+const simulator = createSimulator(balls, undefined, (ball) => {
+  hub.publishBall(ball);
+  void comment(ball);
+});
 
 const chat = {
   repo: pgChatRepo(pool),
@@ -29,7 +41,7 @@ const chat = {
   publish: hub.publishChat,
 };
 
-const server = createApp({ chat, predictions, users: pgUserRepo(pool), balls, simulator, jwtSecret: config.jwtSecret }).listen(config.port, (error) => {
+const server = createApp({ ask: createAsker({ balls, apiKey: config.llmApiKey }), chat, predictions, users: pgUserRepo(pool), balls, simulator, jwtSecret: config.jwtSecret }).listen(config.port, (error) => {
   if (error) throw error;
   console.log(`Server listening on http://localhost:${config.port}`);
   simulator.start();
