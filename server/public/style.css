@@ -71,3 +71,6 @@ input { margin-bottom: 16px }
 #answer:empty { display: none }
 /* The panel is taller than some screens, so let it scroll on its own */
 @media (min-width: 800px) { .panel { max-height: calc(100vh - 24px); overflow-y: auto } }
+#summary p { margin: 0 0 8px }
+#highlights { margin: 0; padding-left: 18px; font-size: 15px }
+#mic { width: auto; margin: 0 }
