@@ -89,6 +89,9 @@ simulator -> Postgres (balls, seq) -> hub -> every fan      (ball first)
 | `POST /api/matches/:id/simulate` | admin | bowls one extra ball; 403 for fans |
 | `POST /api/matches/:id/predictions` | fan | `{"innings":1,"over":2,"bucket":"6-10"}` |
 | `POST /api/matches/:id/ask` | user | `{"question":"..."}` returns `{"answer":"..."}` |
+| `GET /api/matches/:id/chat` | none | latest 50 messages |
+| `POST /api/matches/:id/chat` | user | `{"text":"..."}`; 422 for abuse, 429 over the rate limit |
+| `WS /ws?matchId=<id>&since=<seq>` | none | live balls, commentary, chat and leaderboard |
 | `GET /api/matches/:id/summary` | none | last finished innings with 3 highlights, or `null` |
 | `GET /api/matches/:id/leaderboard` | none | `{ "leaderboard": [{ "userId": 1, "name": "Sam", "points": 10 }] }` |
 

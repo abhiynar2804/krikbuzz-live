@@ -1,5 +1,6 @@
 {
   "name": "krikbuzz-server",
+  "description": "Real-time cricket match centre with AI commentary, predictions and chat",
   "private": true,
   "type": "module",
   "engines": {
