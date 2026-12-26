@@ -1,5 +1,6 @@
 import { createAsker } from "./ai/ask.js";
 import { createCommentator } from "./ai/commentary.js";
+import { createSummariser } from "./ai/summary.js";
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createPool } from "./db/pool.js";
@@ -41,7 +42,7 @@ const chat = {
   publish: hub.publishChat,
 };
 
-const server = createApp({ ask: createAsker({ balls, apiKey: config.llmApiKey }), chat, predictions, users: pgUserRepo(pool), balls, simulator, jwtSecret: config.jwtSecret }).listen(config.port, (error) => {
+const server = createApp({ summary: createSummariser({ balls, apiKey: config.llmApiKey }), ask: createAsker({ balls, apiKey: config.llmApiKey }), chat, predictions, users: pgUserRepo(pool), balls, simulator, jwtSecret: config.jwtSecret }).listen(config.port, (error) => {
   if (error) throw error;
   console.log(`Server listening on http://localhost:${config.port}`);
   simulator.start();

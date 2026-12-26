@@ -113,3 +113,24 @@ test("closing the hub tells clients to reconnect", async () => {
   const [code] = await once(fan.socket, "close");
   assert.equal(code, 1001);
 });
+
+test("a replay larger than the slow-client limit is still delivered in full", { timeout: 60000 }, async (t) => {
+  const big = memoryBalls();
+  const delivery = {
+    matchId: "demo", innings: 1, over: 1, ball: 1, striker: "x".repeat(1024 * 1024), nonStriker: "b", bowler: "c",
+    runsBat: 0, extraRuns: 0, extraType: null, isLegal: true, isWicket: false, dismissal: null, dismissed: null,
+  };
+  for (let i = 0; i < 40; i++) await big.repo.insert(delivery);
+  const bigHub = createHub(big.repo);
+  const app = createServer();
+  bigHub.attach(app);
+  app.listen(0);
+  await once(app, "listening");
+  const socket = new WebSocket(`ws://localhost:${(app.address() as AddressInfo).port}/ws?matchId=demo&since=0`);
+  t.after(() => { socket.terminate(); bigHub.close(); app.close(); });
+  let received = 0;
+  await new Promise<void>((resolve, reject) => {
+    socket.on("message", () => { if (++received === 40) resolve(); });
+    socket.on("close", () => reject(new Error(`closed after ${received} balls`)));
+  });
+});
