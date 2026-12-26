@@ -50,3 +50,27 @@ test("match list carries the live score", async () => {
   const all = (await get("/demo/balls")).body.balls;
   assert.equal(match.score.runs, all.reduce((sum: number, b: any) => sum + b.runsBat + b.extraRuns, 0));
 });
+
+test("history is read in pages and returned whole", async (t) => {
+  const { repo } = memoryBalls();
+  const delivery = {
+    matchId: "demo", innings: 1, over: 1, ball: 1, striker: "a", nonStriker: "b", bowler: "c",
+    runsBat: 0, extraRuns: 0, extraType: null, isLegal: true, isWicket: false, dismissal: null, dismissed: null,
+  };
+  for (let i = 0; i < 2500; i++) await repo.insert(delivery);
+  const limits: (number | undefined)[] = [];
+  const balls = {
+    ...repo,
+    since: (matchId: string, seq: number, limit?: number) => (limits.push(limit), repo.since(matchId, seq, limit)),
+  };
+  const server = createApp({
+    balls, users: memoryUsers().repo, simulator: createSimulator(balls), jwtSecret: "s".repeat(32),
+  }).listen(0);
+  t.after(() => server.close());
+  await once(server, "listening");
+  const url = `http://localhost:${(server.address() as AddressInfo).port}/api/matches/demo/balls?since=`;
+  const all = await (await fetch(url + "0")).json();
+  assert.deepEqual(all.balls.map((b: { seq: number }) => b.seq), Array.from({ length: 2500 }, (_, i) => i + 1));
+  assert.deepEqual(limits, [1000, 1000, 1000]);
+  assert.deepEqual(await (await fetch(url + "2500")).json(), { balls: [] });
+});

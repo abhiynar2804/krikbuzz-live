@@ -3,7 +3,7 @@ import type { Leader } from "../services/predictions.js";
 import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
-import type { Ball, BallRepo } from "../services/balls.js";
+import { pagesSince, type Ball, type BallRepo } from "../services/balls.js";
 import { parseSeq } from "../services/seq.js";
 import { DEMO_MATCH_ID } from "../sim/simulator.js";
 
@@ -31,7 +31,7 @@ export interface Hub {
   close(): void;
 }
 
-function send(client: Client, seq: number, data: string, limit = MAX_BUFFERED_BYTES) {
+function send(client: Client, seq: number, data: string, limit = MAX_BUFFERED_BYTES, sent?: () => void) {
   const { socket } = client;
   if (seq <= client.lastSeq || socket.readyState !== WebSocket.OPEN) return;
   if (socket.bufferedAmount > limit) {
@@ -39,7 +39,7 @@ function send(client: Client, seq: number, data: string, limit = MAX_BUFFERED_BY
     return;
   }
   client.lastSeq = seq;
-  socket.send(data);
+  socket.send(data, sent);
 }
 
 const encode = (ball: Ball) => JSON.stringify({ type: "ball", ...ball });
@@ -74,7 +74,15 @@ export function createHub(balls: BallRepo): Hub {
     try {
       // Without `since` the client is new and only wants live balls
       if (since !== null) {
-        for (const ball of await balls.since(matchId, since)) send(client, ball.seq, encode(ball), Infinity);
+        for await (const page of pagesSince(balls, matchId, since)) {
+          if (socket.readyState !== WebSocket.OPEN) break;
+          for (const ball of page.slice(0, -1)) send(client, ball.seq, encode(ball), Infinity);
+          // Read the next page only once this one has left the server
+          const last = page.at(-1)!;
+          if (last.seq > client.lastSeq) {
+            await new Promise<void>((done) => send(client, last.seq, encode(last), Infinity, () => done()));
+          }
+        }
       }
     } catch (error) {
       console.error("Replay failed:", error instanceof Error ? error.message : error);

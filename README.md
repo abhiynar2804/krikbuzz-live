@@ -133,6 +133,8 @@ How a reconnect loses nothing:
 2. Every ball after `since` is read from the database and sent in order.
 3. The buffer is sent, skipping any `seq` already sent, and the client is then live.
 
+Replay and the balls endpoint read history 1,000 balls at a time, so server memory stays flat.
+
 Check a running server with 50 clients and a forced reconnect:
 `cd server && npm run load -- http://localhost:3000`
 
@@ -167,7 +169,7 @@ the browser's speech recognition and is hidden where that is unsupported.
    delivery passes 1 second. Fix: several WebSocket instances behind a load balancer, with the ball
    published once through Redis pub/sub.
 2. **Reconnect storms.** A redeploy or network blip makes every client query the database at once, and
-   `since=0` returns the whole history. Fix: keep recent balls in memory or Redis, cap replay length
+   `since=0` returns the whole history (streamed in pages, but still large). Fix: keep recent balls in memory or Redis, cap replay length
    (send a snapshot to clients far behind) and add jitter to the client's retry delay.
 3. **Chat fan-out.** Every message goes to every fan. Fix: rooms, batching and sampling.
 4. **Single-writer state.** The rate limiter and simulator live in one process. Fix: move the limiter to

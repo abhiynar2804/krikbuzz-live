@@ -30,8 +30,8 @@ export interface Ball extends NewBall {
 
 export interface BallRepo {
   insert(ball: NewBall): Promise<Ball>;
-  /** Every ball of the match with a greater seq, oldest first */
-  since(matchId: string, seq: number): Promise<Ball[]>;
+  /** Balls of the match with a greater seq, oldest first, up to limit */
+  since(matchId: string, seq: number, limit?: number): Promise<Ball[]>;
   /** All balls of the most recent innings, oldest first */
   currentInnings(matchId: string): Promise<Ball[]>;
   /** All balls of one innings, oldest first */
@@ -46,6 +46,17 @@ const columns = `seq, match_id AS "matchId", innings, over_number AS "over", bal
 
 type Row = Omit<Ball, "createdAt"> & { createdAt: Date };
 const toBall = (row: Row): Ball => ({ ...row, createdAt: row.createdAt.toISOString() });
+
+export const PAGE_SIZE = 1000;
+
+/** Everything after seq, a page at a time, so a long history never sits in memory at once */
+export async function* pagesSince(balls: Pick<BallRepo, "since">, matchId: string, seq: number, size = PAGE_SIZE) {
+  for (let page: Ball[]; ; seq = page.at(-1)!.seq) {
+    page = await balls.since(matchId, seq, size);
+    if (page.length) yield page;
+    if (page.length < size) return;
+  }
+}
 
 export function pgBallRepo(pool: pg.Pool, publish?: (matchId: string, leaders: Leader[]) => void): BallRepo {
   return {
@@ -64,10 +75,11 @@ export function pgBallRepo(pool: pg.Pool, publish?: (matchId: string, leaders: L
       if (leaders) publish?.(b.matchId, leaders);
       return ball;
     },
-    async since(matchId, seq) {
+    async since(matchId, seq, limit) {
       const result = await pool.query<Row>(
-        `SELECT ${columns} FROM balls WHERE match_id = $1 AND seq > $2::bigint ORDER BY seq`,
-        [matchId, seq],
+        `SELECT ${columns} FROM balls WHERE match_id = $1 AND seq > $2::bigint ORDER BY seq LIMIT $3`,
+        // A null limit means no limit
+        [matchId, seq, limit ?? null],
       );
       return result.rows.map(toBall);
     },
