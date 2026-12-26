@@ -3,6 +3,8 @@ import { askRouter, type Ask } from "./routes/ask.js";
 import { predictionRouter } from "./routes/predictions.js";
 import type { PredictionRepo } from "./services/predictions.js";
 import { chatRouter, type ChatDeps } from "./routes/chat.js";
+import { summaryRouter } from "./routes/summary.js";
+import type { Summary } from "./ai/summary.js";
 import express, { type ErrorRequestHandler } from "express";
 import { authRouter } from "./routes/auth.js";
 import { healthRouter } from "./routes/health.js";
@@ -15,7 +17,7 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   res.status(status).json({ error: status === 500 ? "Internal server error" : "Invalid request" });
 };
 
-export type AppDeps = MatchDeps & { predictions?: PredictionRepo; chat?: ChatDeps; ask?: Ask };
+export type AppDeps = MatchDeps & { predictions?: PredictionRepo; chat?: ChatDeps; ask?: Ask; summary?: (matchId: string) => Promise<Summary | null> };
 
 export function createApp(deps: AppDeps) {
   const { users, jwtSecret } = deps;
@@ -25,6 +27,7 @@ export function createApp(deps: AppDeps) {
   app.use("/api/auth", authRouter(users, jwtSecret));
   app.use("/api/matches", matchesRouter(deps));
   if (deps.ask) app.use("/api/matches", askRouter(deps.ask, jwtSecret));
+  if (deps.summary) app.use("/api/matches", summaryRouter(deps.summary));
   if (deps.chat) {
     const router = chatRouter(deps.chat, jwtSecret);
     app.use("/api/matches", router);

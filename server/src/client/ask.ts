@@ -3,6 +3,22 @@ export function setupAsk(token: () => string | undefined, login: () => void) {
   const input = document.querySelector<HTMLInputElement>("#question")!;
   const button = document.querySelector<HTMLButtonElement>("#askButton")!;
   const answer = document.getElementById("answer")!;
+  const mic = document.querySelector<HTMLButtonElement>("#mic")!;
+  // Speech recognition is missing in some browsers, where the button stays hidden
+  const Recognition = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
+  mic.hidden = !Recognition;
+  mic.onclick = () => {
+    const recognition = new Recognition();
+    recognition.lang = "en-IN";
+    recognition.onresult = (event: any) => {
+      input.value = event.results[0][0].transcript;
+      form.requestSubmit();
+    };
+    recognition.onerror = () => (answer.textContent = "Could not hear you. Type the question instead.");
+    recognition.onend = () => (mic.disabled = false);
+    mic.disabled = true;
+    recognition.start();
+  };
   form.onsubmit = async (event) => {
     event.preventDefault();
     const auth = token();

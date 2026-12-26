@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { createAsker, isGrounded, refusal } from "../src/ai/ask.js";
 import { createCommentator, isFaithful, templateLine } from "../src/ai/commentary.js";
 import { numbersIn } from "../src/ai/numbers.js";
+import { createSummariser } from "../src/ai/summary.js";
 import { createApp } from "../src/app.js";
 import { signToken } from "../src/services/auth.js";
 import type { Ball } from "../src/services/balls.js";
@@ -125,4 +126,19 @@ test("POST /ask needs a token and a question", async (t) => {
   const reply = await post({ question: "Who is the top scorer?" });
   assert.equal(reply.status, 200);
   assert.match((await reply.json()).answer, /A\. Kale with 10 runs/);
+});
+
+test("the innings summary is computed once and rejects invented numbers", async () => {
+  const { repo } = await seeded();
+  await repo.insert({ ...delivery, innings: 2 });
+  let calls = 0;
+  const summary = createSummariser({
+    balls: repo, apiKey: "test",
+    request: async () => { calls++; return model({ summary: "A huge 250 was posted." })(); },
+  });
+  const [first, second] = [await summary("demo"), await summary("demo")];
+  assert.equal(first!.summary, "Pune Panthers made 10 for 1 in 0.3 overs.");
+  assert.equal(first!.highlights.length, 3);
+  assert.equal(second, first);
+  assert.equal(calls, 1);
 });

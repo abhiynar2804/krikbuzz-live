@@ -31,10 +31,10 @@ export interface Hub {
   close(): void;
 }
 
-function send(client: Client, seq: number, data: string) {
+function send(client: Client, seq: number, data: string, limit = MAX_BUFFERED_BYTES) {
   const { socket } = client;
   if (seq <= client.lastSeq || socket.readyState !== WebSocket.OPEN) return;
-  if (socket.bufferedAmount > MAX_BUFFERED_BYTES) {
+  if (socket.bufferedAmount > limit) {
     socket.terminate();
     return;
   }
@@ -74,7 +74,7 @@ export function createHub(balls: BallRepo): Hub {
     try {
       // Without `since` the client is new and only wants live balls
       if (since !== null) {
-        for (const ball of await balls.since(matchId, since)) send(client, ball.seq, encode(ball));
+        for (const ball of await balls.since(matchId, since)) send(client, ball.seq, encode(ball), Infinity);
       }
     } catch (error) {
       console.error("Replay failed:", error instanceof Error ? error.message : error);
@@ -83,7 +83,7 @@ export function createHub(balls: BallRepo): Hub {
       return;
     }
     // No await from here on, so no live ball can slip in between the flush and going live
-    for (const { ball, data } of client.pending!) send(client, ball.seq, data);
+    for (const { ball, data } of client.pending!) send(client, ball.seq, data, Infinity);
     client.pending = null;
   }
 

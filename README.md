@@ -1,6 +1,59 @@
 # Krikbuzz Live
 
-Real-time cricket match centre. Built in phases; see `CONTRIBUTING.md` for the branching model.
+Real-time cricket match centre with AI commentary, predictions, chat and "Ask the match".
+
+**Live:** https://krikbuzz-live-ydiw.onrender.com/ · **Design:** [ARCHITECTURE.md](ARCHITECTURE.md) · **Branching:** [CONTRIBUTING.md](CONTRIBUTING.md)
+
+## Test logins
+
+| Role | Email | Password |
+|---|---|---|
+| Fan | `demo.fan@krikbuzz.test` | `KrikbuzzFan2026` |
+| Admin | shared privately with the submission | (from `ADMIN_EMAIL` / `ADMIN_PASSWORD`) |
+
+You can also sign up from the app; every signup is a fan.
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| M1 Auth and server-side roles | Done |
+| M2 Sequenced live feed and scoreboard | Done |
+| M3 WebSocket fan-out and reconnect replay | Done |
+| M4 Predictions and leaderboard | Done |
+| M5 Chat, rate limit, AI moderation | Done |
+| M6 AI commentary and Ask the match | Done. Model commentary is budgeted; other balls use a template |
+| M7 Mobile UI, states, accessibility basics | Done |
+| G1 Redis pub/sub across instances | Not built |
+| G2 Innings summary with 3 highlights | Done |
+| Bonus: offline scorecard (PWA) | Done |
+| Bonus: voice Ask the match | Done, in browsers with speech recognition |
+| Bonus: push notifications | Not built |
+
+## AI usage log
+
+In the product: Google Gemini (`gemini-3.1-flash-lite`) for moderation, commentary, answers and summaries.
+
+To build it:
+
+| Work | Assistant |
+|---|---|
+| Planning; simulator and ball API; deploy setup; WebSocket reconnect | Claude |
+| Frontend core, predictions, leaderboard, chat | ChatGPT / Codex |
+| Commentary, Ask the match, summary, offline, voice, docs | Claude |
+
+## Setup
+
+Needs Node 22.9+ and Postgres. Variables are listed in [`server/.env.example`](server/.env.example):
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Postgres connection string |
+| `JWT_SECRET` | 32 characters or more |
+| `LLM_API_KEY` | Gemini key; optional, fallbacks are used without it |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The seeded admin |
+| `PORT` | Defaults to 3000 |
+| `TEST_DATABASE_URL` | Throwaway database for the database tests |
 
 ## Run the server
 
@@ -36,6 +89,7 @@ simulator -> Postgres (balls, seq) -> hub -> every fan      (ball first)
 | `POST /api/matches/:id/simulate` | admin | bowls one extra ball; 403 for fans |
 | `POST /api/matches/:id/predictions` | fan | `{"innings":1,"over":2,"bucket":"6-10"}` |
 | `POST /api/matches/:id/ask` | user | `{"question":"..."}` returns `{"answer":"..."}` |
+| `GET /api/matches/:id/summary` | none | last finished innings with 3 highlights, or `null` |
 | `GET /api/matches/:id/leaderboard` | none | `{ "leaderboard": [{ "userId": 1, "name": "Sam", "points": 10 }] }` |
 
 Use `demo` for `:id`. Only the next over is open, including over 1 of the next innings once over 20 starts or the tenth wicket falls.
@@ -100,6 +154,12 @@ pauses model calls for 5 minutes. This keeps a small quota for moderation and qu
 
 Limits: the check covers numbers and player names, not every possible wording mistake. Questions are
 about the current innings, or the one before it. Without a model only recognised questions are answered.
+
+## Offline and voice
+
+A service worker caches the app shell, and the last score with 30 balls is kept on the device, so the
+scorecard opens without a network and catches up on reconnect. The microphone button next to Ask uses
+the browser's speech recognition and is hidden where that is unsupported.
 
 ## What breaks first at 100,000 fans
 

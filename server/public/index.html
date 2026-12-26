@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Krikbuzz Live | Match centre</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon-192.png">
+  <meta name="theme-color" content="#092f2e">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/main.js"></script>
 </head>
@@ -27,11 +30,17 @@
       </div>
       <p id="notice" role="status"></p>
     </article>
+    <article id="summary" hidden>
+      <h2 id="summaryTitle">Innings summary</h2>
+      <p id="summaryText"></p>
+      <ul id="highlights"></ul>
+    </article>
     <article>
       <h2>Ask the match</h2>
       <small>Answers come only from the balls bowled. Try “Who is the top scorer?”</small>
       <form id="ask">
         <input id="question" aria-label="Question about the match" maxlength="300" placeholder="Ask a question…" required>
+        <button type="button" id="mic" aria-label="Ask by voice" hidden>🎤</button>
         <button id="askButton">Ask</button>
       </form>
       <p id="answer" role="status"></p>

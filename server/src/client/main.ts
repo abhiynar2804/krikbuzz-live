@@ -1,6 +1,9 @@
+import { restore, save, setupOffline } from "./offline.js";
+import { loadSummary } from "./summary.js";
 import { setupAsk } from "./ask.js";
 import { showMessages, setupChat } from "./chat.js";
 import { watch, type Match } from "./live.js";
+import type { Ball } from "../services/balls.js";
 
 const byId = (id: string) => document.getElementById(id)!;
 const feed = byId("feed");
@@ -16,8 +19,9 @@ function showCommentary(seq: number, text: string) {
   }
 }
 
-watch((m, ball) => {
+function show(m: Match, ball?: Ball) {
   setTarget(m, ball?.seq === m.lastSeq ? ball.over : undefined);
+  loadSummary(m.innings);
   byId("innings").textContent = "Innings " + m.innings;
   byId("batting").textContent = m.battingTeam;
   byId("opponent").textContent = "vs " + m.bowlingTeam;
@@ -43,28 +47,9 @@ watch((m, ball) => {
   row.append(position, badge, detail);
   feed.prepend(row);
   if (feed.childElementCount > 200) feed.lastElementChild!.remove();
-}, message => {
-  byId("status").textContent = message;
-  byId("status").toggleAttribute("data-live", message === "Live");
-}, showMessages, leaders => {
-  const list = byId("leaders");
-  list.replaceChildren();
-  byId("empty").textContent = leaders === null ? "Standings unavailable" :
-    leaders.length ? "" : "Scores appear after the first predicted over finishes.";
-  let rank = 0;
-  leaders?.forEach(({ name, points }, index) => {
-    if (leaders[index - 1]?.points !== points) rank = index + 1;
-    const row = document.createElement("li");
-    const place = document.createElement("small");
-    const fan = document.createElement("span");
-    const total = document.createElement("strong");
-    place.textContent = "#" + rank;
-    fan.textContent = name;
-    total.textContent = points + " pts";
-    row.append(place, fan, total);
-    list.append(row);
-  });
-}, showCommentary);
+}
+
+
 
 const dialog = document.querySelector("dialog")!;
 const form = document.querySelector<HTMLFormElement>("dialog form")!;
@@ -75,6 +60,14 @@ const toggle = byId("switch") as HTMLButtonElement;
 const account = byId("account");
 let signup = false;
 let session: { token: string; user: { name: string; role: string } } | undefined;
+
+// Kept for this tab only, so a reload does not log the fan out
+function remember() {
+  try {
+    if (session) sessionStorage.setItem("session", JSON.stringify(session));
+    else sessionStorage.removeItem("session");
+  } catch { /* storage blocked */ }
+}
 
 function mode(create: boolean) {
   signup = create;
@@ -90,6 +83,7 @@ function mode(create: boolean) {
 account.onclick = () => {
   if (session) {
     session = undefined;
+    remember();
     (byId("chat") as HTMLFormElement).reset();
     byId("chatNotice").textContent = "";
     (byId("ask") as HTMLFormElement).reset();
@@ -122,6 +116,7 @@ form.onsubmit = async event => {
       return;
     }
     session = data;
+    remember();
     resetChoices();
     byId("fan").textContent = data.user.name;
     account.textContent = "Log out";
@@ -190,5 +185,53 @@ for (const button of choices) {
   };
 }
 
+try {
+  session = JSON.parse(sessionStorage.getItem("session") ?? "null") ?? undefined;
+} catch { /* start logged out */ }
+if (session) {
+  byId("fan").textContent = session.user.name;
+  account.textContent = "Log out";
+}
+resetChoices();
+setupOffline();
+
 setupChat(() => session?.token, () => account.click());
 setupAsk(() => session?.token, () => account.click());
+
+// Last, because showing a ball needs everything declared above
+// Set while the screen shows the copy saved on this device
+let stale = restore((m, balls) => {
+  balls.forEach((ball) => show(m, ball));
+  if (!balls.length) show(m);
+});
+
+watch((m, ball) => {
+  if (stale) {
+    feed.replaceChildren();
+    target = undefined;
+    stale = false;
+  }
+  show(m, ball);
+  save(m, ball);
+}, message => {
+  byId("status").textContent = message;
+  byId("status").toggleAttribute("data-live", message === "Live");
+}, showMessages, leaders => {
+  const list = byId("leaders");
+  list.replaceChildren();
+  byId("empty").textContent = leaders === null ? "Standings unavailable" :
+    leaders.length ? "" : "Scores appear after the first predicted over finishes.";
+  let rank = 0;
+  leaders?.forEach(({ name, points }, index) => {
+    if (leaders[index - 1]?.points !== points) rank = index + 1;
+    const row = document.createElement("li");
+    const place = document.createElement("small");
+    const fan = document.createElement("span");
+    const total = document.createElement("strong");
+    place.textContent = "#" + rank;
+    fan.textContent = name;
+    total.textContent = points + " pts";
+    row.append(place, fan, total);
+    list.append(row);
+  });
+}, showCommentary);
