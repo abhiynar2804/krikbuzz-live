@@ -10,6 +10,10 @@ export function memoryBalls() {
       return row;
     },
     since: async (matchId, seq) => of(matchId).filter((b) => b.seq > seq),
+    innings: async (matchId, innings) => of(matchId).filter((b) => b.innings === innings),
+    async setCommentary(seq, commentary) {
+      rows.find((b) => b.seq === seq)!.commentary = commentary;
+    },
     currentInnings: async (matchId) => of(matchId).filter((b) => b.innings === of(matchId).at(-1)?.innings),
   };
   return { repo, rows };

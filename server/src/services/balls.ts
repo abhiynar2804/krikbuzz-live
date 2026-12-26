@@ -34,6 +34,9 @@ export interface BallRepo {
   since(matchId: string, seq: number): Promise<Ball[]>;
   /** All balls of the most recent innings, oldest first */
   currentInnings(matchId: string): Promise<Ball[]>;
+  /** All balls of one innings, oldest first */
+  innings(matchId: string, innings: number): Promise<Ball[]>;
+  setCommentary(seq: number, commentary: string): Promise<void>;
 }
 
 const columns = `seq, match_id AS "matchId", innings, over_number AS "over", ball_in_over AS "ball",
@@ -67,6 +70,16 @@ export function pgBallRepo(pool: pg.Pool, publish?: (matchId: string, leaders: L
         [matchId, seq],
       );
       return result.rows.map(toBall);
+    },
+    async innings(matchId, innings) {
+      const result = await pool.query<Row>(
+        `SELECT ${columns} FROM balls WHERE match_id = $1 AND innings = $2 ORDER BY seq`,
+        [matchId, innings],
+      );
+      return result.rows.map(toBall);
+    },
+    async setCommentary(seq, commentary) {
+      await pool.query("UPDATE balls SET commentary = $2 WHERE seq = $1", [seq, commentary]);
     },
     async currentInnings(matchId) {
       const result = await pool.query<Row>(

@@ -14,7 +14,17 @@ npm run dev
 
 The schema is applied and the admin is seeded from `ADMIN_EMAIL` / `ADMIN_PASSWORD` on start.
 
-## API so far
+## Architecture
+
+One Node service (Express + `ws`) serves the API, the WebSocket hub and the built web client, with
+Postgres behind it. The client is plain TypeScript with no UI framework.
+
+```
+simulator -> Postgres (balls, seq) -> hub -> every fan      (ball first)
+                                  \-> commentator -> hub     (line follows)
+```
+
+## API
 
 | Route | Auth | Notes |
 |---|---|---|
@@ -25,6 +35,7 @@ The schema is applied and the admin is seeded from `ADMIN_EMAIL` / `ADMIN_PASSWO
 | `GET /api/matches/:id/balls?since=<seq>` | none | `{ "balls": [...] }`, every ball after `seq` |
 | `POST /api/matches/:id/simulate` | admin | bowls one extra ball; 403 for fans |
 | `POST /api/matches/:id/predictions` | fan | `{"innings":1,"over":2,"bucket":"6-10"}` |
+| `POST /api/matches/:id/ask` | user | `{"question":"..."}` returns `{"answer":"..."}` |
 | `GET /api/matches/:id/leaderboard` | none | `{ "leaderboard": [{ "userId": 1, "name": "Sam", "points": 10 }] }` |
 
 Use `demo` for `:id`. Only the next over is open, including over 1 of the next innings once over 20 starts or the tenth wicket falls.
@@ -70,6 +81,39 @@ How a reconnect loses nothing:
 
 Check a running server with 50 clients and a forced reconnect:
 `cd server && npm run load -- http://localhost:3000`
+
+## AI
+
+**Commentary.** The ball is broadcast first. The line is generated from that delivery's fields only,
+saved on the ball and sent as `{"type":"commentary","seq":N,"commentary":"..."}`. A line that states
+another number, or a wicket or boundary that did not happen, is replaced by a template. So is every
+line when the model fails or is slow, when nobody is watching, or above 8 model lines a minute. A 429
+pauses model calls for 5 minutes. This keeps a small quota for moderation and questions.
+
+**Ask the match: how invented numbers are stopped**
+
+1. Code computes every statistic from the stored balls of the innings.
+2. Predictions, opinions and names that are not in the match are refused before the model is called.
+3. A recognised question sends the model only the matching fact, which it may reword.
+4. The reply is discarded if it has a number (digits or words) or a player that is not in the facts.
+   The computed sentence is returned instead, or a refusal.
+
+Limits: the check covers numbers and player names, not every possible wording mistake. Questions are
+about the current innings, or the one before it. Without a model only recognised questions are answered.
+
+## What breaks first at 100,000 fans
+
+1. **The single Node process.** It cannot hold that many sockets, and each ball is sent in one loop, so
+   delivery passes 1 second. Fix: several WebSocket instances behind a load balancer, with the ball
+   published once through Redis pub/sub.
+2. **Reconnect storms.** A redeploy or network blip makes every client query the database at once, and
+   `since=0` returns the whole history. Fix: keep recent balls in memory or Redis, cap replay length
+   (send a snapshot to clients far behind) and add jitter to the client's retry delay.
+3. **Chat fan-out.** Every message goes to every fan. Fix: rooms, batching and sampling.
+4. **Single-writer state.** The rate limiter and simulator live in one process. Fix: move the limiter to
+   Redis and run exactly one simulator.
+
+Commentary is already generated once per ball, not once per fan.
 
 ## Deploy (Render)
 

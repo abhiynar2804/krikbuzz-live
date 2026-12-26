@@ -1,8 +1,20 @@
+import { setupAsk } from "./ask.js";
 import { showMessages, setupChat } from "./chat.js";
 import { watch, type Match } from "./live.js";
 
 const byId = (id: string) => document.getElementById(id)!;
 const feed = byId("feed");
+// Commentary can arrive before its ball while missed balls are still replaying
+const lines = new Map<number, string>();
+
+function showCommentary(seq: number, text: string) {
+  const line = feed.querySelector(`li[data-seq="${seq}"] small.line`);
+  if (line) line.textContent = text;
+  else {
+    lines.set(seq, text);
+    if (lines.size > 200) lines.delete(lines.keys().next().value!);
+  }
+}
 
 watch((m, ball) => {
   setTarget(m, ball?.seq === m.lastSeq ? ball.over : undefined);
@@ -24,7 +36,8 @@ watch((m, ball) => {
   badge.className = ball.isWicket ? "out" : ball.runsBat >= 4 ? "boundary" : "";
   const detail = document.createElement("div");
   const outcome = document.createElement("small");
-  outcome.textContent = ball.commentary || ball.dismissal || ball.extraType ||
+  outcome.className = "line";
+  outcome.textContent = ball.commentary || lines.get(ball.seq) || ball.dismissal || ball.extraType ||
     (runs === 0 ? "Dot ball" : runs === 1 ? "1 run" : runs + " runs");
   detail.append(ball.bowler + " to " + ball.striker, outcome);
   row.append(position, badge, detail);
@@ -51,7 +64,7 @@ watch((m, ball) => {
     row.append(place, fan, total);
     list.append(row);
   });
-});
+}, showCommentary);
 
 const dialog = document.querySelector("dialog")!;
 const form = document.querySelector<HTMLFormElement>("dialog form")!;
@@ -79,6 +92,8 @@ account.onclick = () => {
     session = undefined;
     (byId("chat") as HTMLFormElement).reset();
     byId("chatNotice").textContent = "";
+    (byId("ask") as HTMLFormElement).reset();
+    byId("answer").textContent = "";
     resetChoices();
     byId("fan").textContent = "";
     account.textContent = "Log in";
@@ -176,3 +191,4 @@ for (const button of choices) {
 }
 
 setupChat(() => session?.token, () => account.click());
+setupAsk(() => session?.token, () => account.click());

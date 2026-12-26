@@ -26,6 +26,8 @@ export interface Hub {
   publishChat(message: ChatMessage): void;
   publishLeaderboard(matchId: string, leaderboard: Leader[]): void;
   publishBall(ball: Ball): void;
+  publishCommentary(matchId: string, seq: number, commentary: string): void;
+  watchers(): number;
   close(): void;
 }
 
@@ -122,6 +124,11 @@ export function createHub(balls: BallRepo): Hub {
     publishLeaderboard(matchId, leaderboard) {
       broadcast(matchId, { type: "leaderboard", matchId, leaderboard });
     },
+    // Sent after the ball, and never moves the replay cursor
+    publishCommentary(matchId, seq, commentary) {
+      broadcast(matchId, { type: "commentary", matchId, seq, commentary });
+    },
+    watchers: () => clients.size,
     publishBall(ball) {
       // Serialised once, however many fans are connected
       const data = encode(ball);
