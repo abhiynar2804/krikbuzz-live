@@ -63,3 +63,11 @@ input { margin-bottom: 16px }
 #chat input, #send { min-width: 0; margin: 0 }
 #send { background: #006449; color: white; width: auto }
 #chatNotice { color: #ae1d30; margin-top: 6px }
+
+#ask { display: flex; gap: 8px; margin-top: 12px }
+#ask input, #askButton { min-width: 0; margin: 0 }
+#askButton { background: #006449; color: white; width: auto }
+#answer { margin: 10px 0 0 }
+#answer:empty { display: none }
+/* The panel is taller than some screens, so let it scroll on its own */
+@media (min-width: 800px) { .panel { max-height: calc(100vh - 24px); overflow-y: auto } }
