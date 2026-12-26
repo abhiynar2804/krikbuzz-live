@@ -9,7 +9,7 @@ export function memoryBalls() {
       rows.push(row);
       return row;
     },
-    since: async (matchId, seq) => of(matchId).filter((b) => b.seq > seq),
+    since: async (matchId, seq, limit) => of(matchId).filter((b) => b.seq > seq).slice(0, limit),
     innings: async (matchId, innings) => of(matchId).filter((b) => b.innings === innings),
     async setCommentary(seq, commentary) {
       rows.find((b) => b.seq === seq)!.commentary = commentary;
