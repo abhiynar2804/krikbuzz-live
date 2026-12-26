@@ -1,5 +1,6 @@
-import { Router, type RequestHandler } from "express";
-import type { BallRepo } from "../services/balls.js";
+import { once } from "node:events";
+import { Router, type RequestHandler, type Response } from "express";
+import { pagesSince, type BallRepo } from "../services/balls.js";
 import { computeScoreboard } from "../services/scoreboard.js";
 import { parseSeq } from "../services/seq.js";
 import type { UserRepo } from "../services/users.js";
@@ -21,6 +22,16 @@ const requireMatch: RequestHandler = (req, res, next) => {
   }
   next();
 };
+
+/** Waits until the client can take more, or has gone */
+async function write(res: Response, chunk: string) {
+  if (res.destroyed || res.write(chunk)) return;
+  const done = new AbortController();
+  await Promise.race([
+    once(res, "drain", { signal: done.signal }),
+    once(res, "close", { signal: done.signal }),
+  ]).finally(() => done.abort());
+}
 
 export function matchesRouter({ users, balls, simulator, jwtSecret }: MatchDeps): Router {
   const router = Router();
@@ -52,7 +63,22 @@ export function matchesRouter({ users, balls, simulator, jwtSecret }: MatchDeps)
       res.status(400).json({ error: "since must be a non-negative integer" });
       return;
     }
-    res.json({ balls: await balls.since(DEMO_MATCH_ID, since) });
+    // Written page by page as { "balls": [...] }
+    let separator = "";
+    try {
+      for await (const page of pagesSince(balls, DEMO_MATCH_ID, since)) {
+        if (res.destroyed) return;
+        if (!res.headersSent) res.type("json").write('{"balls":[');
+        await write(res, separator + JSON.stringify(page).slice(1, -1));
+        separator = ",";
+      }
+    } catch (error) {
+      // Part of the body is out: cut the connection so it is not read as complete
+      if (res.headersSent) res.destroy();
+      throw error;
+    }
+    if (!res.headersSent) res.json({ balls: [] });
+    else res.end("]}");
   });
 
   // Bowls one extra ball on demand
